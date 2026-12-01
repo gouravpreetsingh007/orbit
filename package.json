@@ -1,0 +1,20 @@
+{
+  "name": "orbit-expense-manager",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Orbit: a modern full-stack expense manager (React + Express + MongoDB)",
+  "scripts": {
+    "setup": "npm install && cd server && npm install && cd ../client && npm install && cd .. && node scripts/init-env.js",
+    "dev": "concurrently -n api,web -c magenta,cyan \"npm run dev --prefix server\" \"npm run dev --prefix client\"",
+    "build": "npm run build --prefix client",
+    "start": "npm run build && npm start --prefix server",
+    "render-build": "npm ci --prefix server && npm ci --include=dev --prefix client && npm run build --prefix client",
+    "migrate": "cd server && node scripts/migrate-to-atlas.js"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

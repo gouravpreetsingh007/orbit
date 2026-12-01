@@ -1,0 +1,27 @@
+# Render Blueprint: one free web service that serves the Orbit API and the built React app.
+# Render > New > Blueprint > pick this repository. You'll be asked for MONGODB_URI.
+services:
+  - type: web
+    name: orbit
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm run render-build
+    startCommand: npm start --prefix server
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 30d
+      - key: ALLOW_SIGNUPS
+        value: "true"
+      - key: MAX_UPLOAD_MB
+        value: "8"
