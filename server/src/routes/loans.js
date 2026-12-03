@@ -4,7 +4,8 @@ import { Loan } from '../models/Loan.js';
 import { Split } from '../models/Split.js';
 import { HttpError, asyncHandler } from '../utils/httpError.js';
 import { amountField, dateField, optionalDate, personField, round2 } from '../utils/schemas.js';
-import { canonicalPerson, peopleBalances } from '../services/people.js';
+import { canonicalPerson, peopleBalances, splitEntries } from '../services/people.js';
+import { friendsByAlias } from '../services/friends.js';
 
 const router = Router();
 
@@ -24,11 +25,20 @@ const refreshClosed = (loan) => { loan.closedAt = loan.outstanding <= 0 ? loan.c
 router.get('/', asyncHandler(async (req, res) => {
   const filter = { user: req.user._id };
   if (req.query.person) filter.person = new RegExp(`^${String(req.query.person).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
-  const [loans, balances] = await Promise.all([Loan.find(filter).sort({ closedAt: 1, date: -1 }), peopleBalances(req.user._id)]);
-  const items = loans.map((l) => l.toJSON());
+  const [loans, splits, balances] = await Promise.all([
+    Loan.find(filter).sort({ closedAt: 1, date: -1 }),
+    Split.find({ user: req.user._id }).sort({ date: -1 }).limit(500).lean(),
+    peopleBalances(req.user._id),
+  ]);
+  const friends = await friendsByAlias(req.user);
+  balances.people = balances.people.map((p) => ({ ...p, friend: friends.get(p.name.toLowerCase()) || null }));
+  const items = loans.map((l) => ({ ...l.toJSON(), kind: 'loan' }));
+  // Split shares owed to/by you show up per person too, next to loans.
+  const splitItems = splitEntries(splits).filter((e) => !filter.person || filter.person.test(e.person));
   const open = items.filter((l) => l.outstanding > 0);
   res.json({
     items,
+    splitItems,
     ...balances,
     lentOutstanding: round2(open.filter((l) => l.direction === 'lent').reduce((s, l) => s + l.outstanding, 0)),
     borrowedOutstanding: round2(open.filter((l) => l.direction === 'borrowed').reduce((s, l) => s + l.outstanding, 0)),

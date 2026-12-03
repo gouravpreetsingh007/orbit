@@ -25,3 +25,10 @@ services:
         value: "true"
       - key: MAX_UPLOAD_MB
         value: "8"
+      # Payment reminder emails (optional, free Brevo account; see DEPLOY.md)
+      - key: BREVO_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: CRON_SECRET
+        generateValue: true

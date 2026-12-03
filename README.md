@@ -12,7 +12,9 @@ A modern, full-stack money manager. Log spending, income and loans by **just typ
 |---|---|
 | 🤖 **Chat assistant** | Type naturally: `uber 340, lunch 220 and groceries 1500 at blinkit`, `salary 85000 credited`, `lent 500 to Rahul`, `Rahul paid me back 200`, `who owes me?`, `how much did I spend on food last month?`, `undo`. Built-in, free and offline. |
 | 🤝 **Lent & borrowed** | Track money you lend or borrow, partial repayments, due dates and overdue reminders, a balance per person, and one-tap **Settle up**. |
-| 🍕 **Split bills** | Equal or custom shares, who paid, tick people off as they pay you back. Your share is counted as an expense automatically. |
+| 🍕 **Split bills** | Equal or custom shares, who paid, tick people off as they pay you back. Your share is counted as an expense automatically, and each person's share shows under their name on Lent & borrowed. |
+| 👥 **Friends** | Add friends by email. Once they accept, you both see the loans and split bills between you (yours and theirs, side by side), and can send a "please settle up" nudge. |
+| 🔔 **Payment reminders** | In-app reminders for loans coming due, plus an optional daily or weekly email (free, via Brevo or Gmail). See DEPLOY.md. |
 | 💼 **Income & savings** | Log salary and other income, see cash flow (in vs out), your savings rate each month and where income comes from. |
 | 🔁 **Recurring** | Rent, subscriptions, EMIs and salary are logged automatically on their date (even if Orbit was closed), or just reminded. See what's due in the next 30 days. |
 | 🎯 **Savings goals** | Targets with deadlines, how much to save per week, progress rings and a celebration when you hit one. |
@@ -191,6 +193,9 @@ All routes except register/login need `Authorization: Bearer <token>`.
 | GET / POST / PATCH / DELETE | `/api/recurring` | Recurring schedules; `POST /:id/log` (pay now), `POST /:id/skip` |
 | GET / POST / PATCH / DELETE | `/api/loans` | Lent & borrowed; `POST /:id/payments`, `POST /:id/settle`, `GET /people`, `POST /people/:name/settle` |
 | GET / POST / PATCH / DELETE | `/api/splits` | Split bills; `POST /:id/shares/:sid/settle` |
+| GET / POST / PATCH / DELETE | `/api/friends` | Friends; `POST /:id/accept`, `GET /:id/ledger`, `POST /:id/nudge` |
+| GET / PATCH / POST | `/api/reminders` | In-app reminders; `PATCH /settings`, `POST /test` (email yourself) |
+| POST | `/api/cron/reminders` | Daily reminder run, needs the `x-cron-key` header (`CRON_SECRET`) |
 | GET / POST / PATCH / DELETE | `/api/goals` | Savings goals; `POST /:id/contributions` |
 | POST | `/api/import/preview`, `/api/import/commit` | Statement import (multipart `file`: CSV or PDF), then save the reviewed rows |
 | POST | `/api/import/receipt-text`, `/api/import/receipt-pdf` | Turn receipt OCR text / a PDF invoice into expense fields |

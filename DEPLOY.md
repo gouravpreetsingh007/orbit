@@ -53,11 +53,40 @@ Then log in on the website with your usual email and password.
 
 ## 5. Lock sign-ups
 Once your account works online: Render → your service → **Environment** → set `ALLOW_SIGNUPS` to
-`false` → **Save Changes**. Nobody else can create accounts on your site after that.
+`false` → **Save Changes**. Strangers can't create accounts after that. People you add as friends
+(Orbit → **Friends** → their email) can still sign up, but only with that exact email.
 
 ## 6. Install on iPhone
 Open your Render address in **Safari** → **Share** → **Add to Home Screen** → **Add**.
 Orbit opens full screen with its own icon, from anywhere with internet.
+
+## 7. Payment reminder emails (optional, free)
+Orbit can email everyone a summary of who owes whom, warn about loans coming due, and let friends
+send each other a "please settle up" nudge. Render's free plan blocks normal email (SMTP), so Orbit
+sends through **Brevo**'s free email API instead (300 emails a day, no card).
+
+1. Sign up at https://www.brevo.com (free plan). Use your Orbit Gmail address, e.g. `orbit.money.alerts@gmail.com`.
+2. **Senders, Domains & Dedicated IPs → Senders → Add a sender**: name `Orbit`, email = that Gmail
+   address. Brevo emails it a code; open the Gmail inbox and confirm.
+3. **SMTP & API → API keys → Generate a new API key**, name it `orbit`, copy it (shown once).
+4. Render → your service → **Environment** → add `BREVO_API_KEY` = the key, and `MAIL_FROM` = the
+   Gmail address → **Save Changes**. (`CRON_SECRET` is already filled in by the blueprint; if it's
+   missing, add any long random string.)
+5. In Orbit → **Settings → Payment reminders → Send me one now** to check it arrives (look in spam the
+   first time and mark it "Not spam").
+
+**Daily run.** A free Render service sleeps when nobody uses it, so it can't keep its own timer. A
+GitHub Actions job (`.github/workflows/reminders.yml`) wakes it every morning at 9:00 India time and
+asks it to send whatever is due (each person gets at most one email a day). To turn it on:
+GitHub → the `orbit` repo → **Settings → Secrets and variables → Actions → New repository secret**:
+- `ORBIT_URL` = your Render address, e.g. `https://orbit-xx81.onrender.com`
+- `CRON_SECRET` = the same value as `CRON_SECRET` on Render (Render → Environment → reveal and copy)
+
+Then **Actions → Payment reminders → Run workflow** to try it once.
+
+Running Orbit on your own PC instead? Gmail works there directly: set `SMTP_USER` to the Gmail address
+and `SMTP_PASS` to a Google **app password** (Google Account → Security → 2-Step Verification → App
+passwords) in `server/.env`.
 
 ## Updating the site
 Every push to the GitHub repo redeploys automatically.
