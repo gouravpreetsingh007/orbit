@@ -13,6 +13,7 @@ const srv = spawn(process.execPath, ['src/index.js'], { env: { ...process.env, P
 srv.stderr.on('data', (d) => process.stderr.write(`[server] ${d}`));
 
 async function call(token, path, { method = 'GET', body, headers = {} } = {}) {
+  if (body && method === 'POST' && /^\/(splits|loans)$/.test(path) && !body.date) body = { ...body, date: new Date().toISOString() };
   const res = await fetch(BASE + path, { method, headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body ? { 'content-type': 'application/json' } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined });
   const json = await res.json().catch(() => ({}));
   return { status: res.status, ...json };
