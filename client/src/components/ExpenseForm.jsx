@@ -4,6 +4,7 @@ import { FileText, ImagePlus, Loader2, ScanText, Trash2, UploadCloud, X } from '
 import { toast } from 'sonner';
 import { Modal, ModalHeader, cn } from './ui';
 import { api, fileUrl } from '../lib/api';
+import { MAX_UPLOAD_TOTAL, shrinkImage } from '../lib/shrink';
 import { PAYMENT_LABELS, currencySymbol, fileSize, toInputDate } from '../lib/format';
 import { notifyChanged } from '../hooks/useData';
 import { readReceipt } from '../lib/ocr';
@@ -80,9 +81,11 @@ export default function ExpenseForm({ open, expense, categories, onClose }) {
     if (!(Number(form.amount) > 0)) return setError('Enter an amount greater than 0');
     if (!form.category) return setError('Pick a category');
     setSaving(true);
+    const ready = await Promise.all(files.map(shrinkImage));
+    if (ready.reduce((s, f) => s + f.size, 0) > MAX_UPLOAD_TOTAL) { setSaving(false); return setError('Attachments are too big together (max 4 MB). Remove a PDF or two and try again.'); }
     const fd = new FormData();
     Object.entries({ ...form, date: new Date(`${form.date}T12:00:00`).toISOString() }).forEach(([k, v]) => fd.append(k, v));
-    files.forEach((f) => fd.append('invoices', f));
+    ready.forEach((f) => fd.append('invoices', f));
     if (removed.length) fd.append('removeAttachments', JSON.stringify(removed));
     try {
       await api(isEdit ? `/expenses/${expense._id}` : '/expenses', { method: isEdit ? 'PATCH' : 'POST', form: fd });
@@ -181,7 +184,7 @@ export default function ExpenseForm({ open, expense, categories, onClose }) {
               dragging ? 'border-brand-500 bg-brand-500/10' : 'border-slate-200 hover:border-brand-400 hover:bg-brand-500/[0.04] dark:border-white/10')}>
             <motion.div animate={dragging ? { y: -4, scale: 1.1 } : { y: 0, scale: 1 }} className="grid h-11 w-11 place-items-center rounded-xl bg-brand-500/10 text-brand-500"><UploadCloud size={22} /></motion.div>
             <p className="text-sm font-medium">Drop files here or <span className="text-brand-500">browse</span></p>
-            <p className="muted text-xs">JPG, PNG, WEBP or PDF · up to 10 MB · max 5 · receipts are read automatically</p>
+            <p className="muted text-xs">JPG, PNG, WEBP or PDF · photos are shrunk automatically · max 5 · receipts are read automatically</p>
             <input ref={inputRef} type="file" hidden multiple accept="image/*,application/pdf" onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} />
           </div>
 

@@ -24,14 +24,15 @@ export const config = {
     user: process.env.SMTP_USER || '',
     pass: (process.env.SMTP_PASS || '').replace(/\s+/g, ''), // Gmail shows app passwords with spaces
   },
-  // Public address of the app, used for links in emails. Render sets RENDER_EXTERNAL_URL itself.
-  appUrl: (process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || 'http://localhost:5173').replace(/\/$/, ''),
-  // Shared secret for the scheduled reminder run (GitHub Actions calls /api/cron/reminders with it).
+  // Public address of the app, used for links in emails. Render and Vercel provide it themselves.
+  appUrl: (process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL && `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`) || 'http://localhost:5173').replace(/\/$/, ''),
+  // Shared secret for the daily run (Vercel Cron, or the GitHub Actions job on Render).
   cronSecret: process.env.CRON_SECRET || '',
   root,
 };
 
 if (config.isProd && (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 16)) {
   console.error('✖ JWT_SECRET must be set to a long random string in production.');
+  if (process.env.VERCEL) throw new Error('JWT_SECRET must be set to a long random string (Vercel > Settings > Environment Variables).');
   process.exit(1);
 }
