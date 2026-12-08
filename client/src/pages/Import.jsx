@@ -30,6 +30,7 @@ export default function Import() {
   const read = async (file) => {
     if (!file) return;
     if (!/\.(csv|txt|pdf)$/i.test(file.name)) { toast.error('Upload a .csv or .pdf statement'); return; }
+    if (file.size > 4 * 1024 * 1024) { toast.error('That statement is over 4 MB. Download a shorter date range and try again.'); return; }
     setStage('reading');
     const fd = new FormData(); fd.append('file', file);
     try {

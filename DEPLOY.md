@@ -1,4 +1,41 @@
-# 🌐 Put Orbit online for free
+# ⚡ Orbit on Vercel (recommended, free)
+
+Vercel's free Hobby plan opens Orbit in about a second (no one-minute wake-up like Render's free plan),
+gives a free `*.vercel.app` address and free custom domains, and lets Gmail send reminder emails.
+Your data stays in the same MongoDB Atlas database, so nothing moves.
+
+1. Sign in at https://vercel.com/signup with **GitHub** (Hobby, free).
+2. **Add New… → Project** → import the `orbit` repository. Vercel reads `vercel.json`; leave the build
+   settings as they are.
+3. Open **Environment Variables** and add:
+   | Name | Value |
+   | --- | --- |
+   | `MONGODB_URI` | your Atlas link (same as on Render) |
+   | `JWT_SECRET` | same as on Render, so everyone stays logged in (or any long random string) |
+   | `CRON_SECRET` | any long random string; Vercel uses it to call the daily job |
+   | `ALLOW_SIGNUPS` | `false` once your account exists |
+   | `MAX_UPLOAD_MB` | `4` |
+   | `SMTP_USER` | `orbit.money.alerts@gmail.com` (optional, for reminder emails) |
+   | `SMTP_PASS` | that Gmail account's **app password** (optional) |
+4. **Deploy**. Your address is shown when it finishes, e.g. `https://orbit-xyz.vercel.app`.
+5. A daily job (in `vercel.json`, 9:00 AM India time) logs recurring bills and sends reminder emails.
+   Vercel's free plan runs it once a day, within that hour.
+
+**Gmail app password:** sign in to the Gmail account → https://myaccount.google.com/security → turn on
+**2-Step Verification** → https://myaccount.google.com/apppasswords → create one named `Orbit` →
+copy the 16 letters into `SMTP_PASS`.
+
+**Custom domain:** Vercel → your project → **Settings → Domains** → add your domain and follow the DNS
+steps it shows. The `*.vercel.app` address is free; your own domain costs whatever the registrar charges.
+
+**Limits on Vercel:** photos are shrunk in the browser before upload and attachments are capped at 4 MB
+per save. Bank statements over 4 MB need a shorter date range.
+
+Once the Vercel site works, you can delete the Render service (Render → service → Settings → Delete).
+
+---
+
+# 🌐 Orbit on Render (the older free option)
 
 Orbit runs as **one free Render web service** (it serves both the API and the app) with a
 **free MongoDB Atlas database**. Invoices and receipts are stored inside the database, so
