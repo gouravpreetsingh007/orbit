@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion, animate } from 'framer-motion';
+import { AnimatePresence, motion, animate, useIsPresent } from 'framer-motion';
 import { X } from 'lucide-react';
 import clsx from 'clsx';
 import { currencySymbol } from '../lib/format';
@@ -44,28 +44,61 @@ export function Empty({ icon = '🪐', title, body, action }) {
   );
 }
 
+/**
+ * Locks page scrolling while any sheet or dialog is open. Counts open layers, so closing one
+ * dialog that sits on top of another doesn't unlock the page underneath.
+ */
+let scrollLocks = 0;
+export function useScrollLock(active) {
+  useEffect(() => {
+    if (!active) return undefined;
+    scrollLocks += 1;
+    document.body.style.overflow = 'hidden';
+    return () => { scrollLocks = Math.max(0, scrollLocks - 1); if (!scrollLocks) document.body.style.overflow = ''; };
+  }, [active]);
+}
+
+/**
+ * Full-screen layer for dialogs and sheets. While it animates away it stops catching taps,
+ * so a fade-out that gets paused (common on iPhone when the app goes to the background)
+ * can never leave an invisible layer that blocks the whole screen.
+ */
+export function Overlay({ className, children, style, ...props }) {
+  const present = useIsPresent();
+  return (
+    <motion.div className={cn('fixed inset-0', className)} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}
+      style={{ ...style, pointerEvents: present ? undefined : 'none' }} {...props}>
+      {children}
+    </motion.div>
+  );
+}
+
+/** Grab bar at the top of a phone bottom sheet. */
+export const SheetHandle = () => <div className="mx-auto mb-1 mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-slate-300 dark:bg-white/20 sm:hidden" />;
+
 export function Modal({ open, onClose, children, className, wide }) {
+  useScrollLock(open);
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e) => e.key === 'Escape' && onClose?.();
     window.addEventListener('keydown', onKey);
-    document.body.style.overflow = 'hidden';
-    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
+    return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
   return (
     <AnimatePresence>
       {open && (
-        <motion.div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-          <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm dark:bg-black/60" onClick={onClose} />
+        <Overlay className="z-50 flex items-end justify-center p-0 sm:items-center sm:p-6">
+          <div className="absolute inset-0 bg-slate-900/40 dark:bg-black/60 sm:backdrop-blur-sm" onClick={onClose} />
           <motion.div
             role="dialog" aria-modal="true"
-            className={cn('glass-strong relative z-10 max-h-[92vh] w-full overflow-y-auto rounded-b-none sm:rounded-2xl', wide ? 'sm:max-w-4xl' : 'sm:max-w-xl', className)}
-            initial={{ y: 40, opacity: 0, scale: 0.97 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 30, opacity: 0, scale: 0.98 }}
-            transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+            className={cn('glass-strong pb-safe relative z-10 flex max-h-[92dvh] w-full flex-col overflow-y-auto overscroll-contain rounded-b-none sm:rounded-2xl sm:pb-0', wide ? 'sm:max-w-4xl' : 'sm:max-w-xl', className)}
+            initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 30, opacity: 0 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 36 }}
           >
+            <SheetHandle />
             {children}
           </motion.div>
-        </motion.div>
+        </Overlay>
       )}
     </AnimatePresence>
   );
@@ -91,7 +124,7 @@ export function Segmented({ options, value, onChange, size = 'md', layoutId }) {
         const active = o.id === value;
         return (
           <button key={o.id} onClick={() => onChange(o.id)}
-            className={cn('relative rounded-lg font-medium transition-colors', size === 'sm' ? 'px-2.5 py-1 text-xs' : 'px-3.5 py-1.5 text-sm', active ? 'text-slate-900 dark:text-white' : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200')}>
+            className={cn('relative rounded-lg font-medium transition-colors', size === 'sm' ? 'px-3 py-1.5 text-xs sm:px-2.5 sm:py-1' : 'px-3.5 py-2 text-sm sm:py-1.5', active ? 'text-slate-900 dark:text-white' : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200')}>
             {active && <motion.span layoutId={id} className="absolute inset-0 rounded-lg bg-white shadow-sm dark:bg-white/10" transition={{ type: 'spring', stiffness: 500, damping: 35 }} />}
             <span className="relative whitespace-nowrap">{o.label}</span>
           </button>

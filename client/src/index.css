@@ -67,6 +67,24 @@
 .pt-safe { padding-top: env(safe-area-inset-top); }
 @media (prefers-reduced-motion: reduce) { .liquid-border::after, .ripple { animation: none; } }
 
+/* Phones and tablets: keep the glass look but make it cheap to draw, so taps never wait on the GPU. */
+@media (pointer: coarse) {
+  .glass { -webkit-backdrop-filter: blur(10px) saturate(150%); backdrop-filter: blur(10px) saturate(150%); background-color: rgba(255,255,255,.78); }
+  .dark .glass { background-color: rgba(22,22,34,.72); }
+  .glass-strong { -webkit-backdrop-filter: blur(14px) saturate(160%); backdrop-filter: blur(14px) saturate(160%); background-color: rgba(255,255,255,.94); }
+  .dark .glass-strong { background-color: rgba(20,20,30,.95); }
+  .btn-outline { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .glass::before { display: none; }
+  .liquid-border::after { animation: none; --angle: 200deg; }
+  .orbit-bg > div, .orbit-bg span { animation: none !important; }
+  /* Comfortable thumb targets. */
+  .btn { min-height: 40px; }
+  .btn.p-0 { min-width: 40px; }
+  .input { min-height: 46px; }
+  html { -webkit-tap-highlight-color: transparent; }
+  a, button { touch-action: manipulation; }
+}
+
 .recharts-tooltip-cursor { fill: rgba(139, 92, 246, .08); }
 .recharts-cartesian-grid line { stroke: rgba(148, 163, 184, .12); }
 

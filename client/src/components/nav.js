@@ -33,11 +33,10 @@ export const NAV_GROUPS = [
 
 export const NAV = NAV_GROUPS.flatMap((g) => g.items);
 
-/** The phone tab bar: four destinations plus the add button in the middle. */
+/** The phone tab bar: three destinations and the add button; a "More" tab follows them. */
 export const TABS = [
   { to: '/', label: 'Home', icon: LayoutDashboard },
   { to: '/expenses', label: 'Expenses', icon: ReceiptText },
   null,
   { to: '/lending', label: 'People', icon: HandCoins },
-  { to: '/assistant', label: 'Assistant', icon: Sparkles },
 ];

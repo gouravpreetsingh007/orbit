@@ -67,7 +67,7 @@ export default function Expenses() {
       <AnimatePresence>
         {selected.size > 0 && (
           <motion.div initial={{ y: 80, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 80, opacity: 0 }}
-            className="glass-strong fixed bottom-6 left-1/2 z-40 flex -translate-x-1/2 items-center gap-4 px-5 py-3">
+            className="glass-strong fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-1/2 lg:bottom-6 z-40 flex -translate-x-1/2 items-center gap-4 px-5 py-3">
             <span className="text-sm"><b>{selected.size}</b> selected · <span className="num font-mono">{money(selectedSum)}</span></span>
             <button onClick={() => setSelected(new Set())} className="btn-ghost py-1.5 text-xs">Clear</button>
             <button onClick={bulkDelete} className="btn py-1.5 text-xs bg-rose-500 text-white hover:bg-rose-600"><Trash2 size={14} />Delete</button>
