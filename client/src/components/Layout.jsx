@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronDown, LogOut, Menu as MenuIcon, MessageCircle, Moon, Plus, Search, Sun, X } from 'lucide-react';
+import { ChevronDown, LayoutGrid, LogOut, MessageCircle, Moon, Plus, Search, Sun, X } from 'lucide-react';
 import Background from './Background';
 import Logo from './Logo';
 import CommandPalette from './CommandPalette';
 import ChatPanel from './ChatPanel';
 import { NAV_GROUPS, TABS } from './nav';
-import { Menu, cn } from './ui';
+import { Menu, cn, Overlay, SheetHandle, useScrollLock } from './ui';
 import { installFluidEffects } from '../lib/effects';
 import ErrorBoundary from './ErrorBoundary';
 import { useAuth } from '../hooks/useAuth';
@@ -21,15 +21,23 @@ export default function Layout() {
   const [addSheet, setAddSheet] = useState(false);
   const { isDark, toggle } = useTheme();
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [mobileNav, setMobileNav] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
   const { send } = useChat();
   const onAssistant = location.pathname === '/assistant';
 
-  useEffect(() => { setMobileNav(false); setAddSheet(false); }, [location.pathname]);
+  useEffect(() => { setMoreOpen(false); setAddSheet(false); }, [location.pathname]);
+  useScrollLock(moreOpen || addSheet);
+  // Pages that live in the More sheet light up the More tab.
+  const inMore = !TABS.some((t) => t && t.to !== '/' && location.pathname.startsWith(t.to)) && location.pathname !== '/';
   useEffect(() => installFluidEffects(), []);
   useEffect(() => {
-    if (typeof chatOpen === 'string') { send(chatOpen); setChatOpen(true); }
+    if (!chatOpen) return;
+    if (typeof chatOpen === 'string') send(chatOpen);
+    // Phones have no floating chat: open the full Assistant page instead.
+    if (window.matchMedia('(max-width: 1023px)').matches) { setChatOpen(false); navigate('/assistant'); }
+    else if (typeof chatOpen === 'string') setChatOpen(true);
   }, [chatOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -96,25 +104,16 @@ export default function Layout() {
       <Background />
       <aside className="no-print sticky top-0 hidden h-screen w-64 shrink-0 border-r border-slate-200/70 bg-white/40 backdrop-blur-xl dark:border-white/[0.05] dark:bg-ink-950/40 lg:block">{sidebar}</aside>
 
-      <AnimatePresence>
-        {mobileNav && (
-          <motion.div className="fixed inset-0 z-40 lg:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setMobileNav(false)} />
-            <motion.aside className="glass-strong absolute inset-y-0 left-0 w-72 rounded-none rounded-r-2xl" initial={{ x: -300 }} animate={{ x: 0 }} exit={{ x: -300 }} transition={{ type: 'spring', stiffness: 400, damping: 38 }}>{sidebar}</motion.aside>
-          </motion.div>
-        )}
-      </AnimatePresence>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="no-print sticky top-0 z-30 flex items-center gap-3 border-b border-white/60 bg-slate-50/60 px-4 py-3 backdrop-blur-2xl backdrop-saturate-150 [padding-top:max(0.75rem,env(safe-area-inset-top))] dark:border-white/[0.05] dark:bg-ink-950/55 sm:px-6">
-          <button className="btn-ghost h-10 w-10 p-0 lg:hidden" onClick={() => setMobileNav(true)} aria-label="Menu"><MenuIcon size={20} /></button>
+        <header className="no-print sticky top-0 z-30 flex items-center gap-3 border-b border-white/60 bg-slate-50/85 px-4 py-3 sm:bg-slate-50/60 sm:backdrop-blur-2xl sm:backdrop-saturate-150 [padding-top:max(0.75rem,env(safe-area-inset-top))] dark:border-white/[0.05] dark:bg-ink-950/90 sm:px-6 sm:dark:bg-ink-950/55">
           <div className="lg:hidden"><Logo size={28} withText={false} /></div>
           <button onClick={() => setPaletteOpen(true)} className="group flex h-10 flex-1 items-center gap-2.5 rounded-xl border border-slate-200 bg-white/70 px-3.5 text-sm text-slate-400 transition hover:border-brand-400 dark:border-white/[0.07] dark:bg-white/[0.03] sm:max-w-md">
             <Search size={16} /><span className="truncate">Search or jump to…</span>
             <kbd className="ml-auto hidden rounded-md border border-slate-200 px-1.5 py-0.5 text-[10px] dark:border-white/10 sm:block">Ctrl K</kbd>
           </button>
           <div className="ml-auto flex items-center gap-2">
-            <button onClick={toggle} className="btn-ghost relative h-10 w-10 overflow-hidden p-0" aria-label="Toggle theme">
+            <button onClick={toggle} className="btn-ghost relative hidden h-10 w-10 overflow-hidden p-0 sm:grid" aria-label="Toggle theme">
               <AnimatePresence mode="wait" initial={false}>
                 <motion.span key={isDark ? 'moon' : 'sun'} initial={{ y: -20, rotate: -90, opacity: 0 }} animate={{ y: 0, rotate: 0, opacity: 1 }} exit={{ y: 20, rotate: 90, opacity: 0 }} transition={{ duration: 0.25 }}>
                   {isDark ? <Moon size={18} /> : <Sun size={18} />}
@@ -143,57 +142,104 @@ export default function Layout() {
       </div>
 
       {/* Phone tab bar */}
-      <nav className="no-print pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-white/60 bg-white/65 backdrop-blur-2xl backdrop-saturate-150 dark:border-white/[0.06] dark:bg-ink-950/65 lg:hidden">
+      <nav className="no-print pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/70 bg-white/90 backdrop-blur-xl dark:border-white/[0.06] dark:bg-ink-950/90 lg:hidden">
         <div className="mx-auto grid h-16 max-w-md grid-cols-5 items-center px-2">
           {TABS.map((t) => (t ? (
-            <NavLink key={t.to} to={t.to} end={t.to === '/'} className={({ isActive }) => cn('relative flex flex-col items-center gap-0.5 py-1 text-[10px] font-medium transition', isActive ? 'text-brand-500' : 'text-slate-500 dark:text-slate-400')}>
+            <NavLink key={t.to} to={t.to} end={t.to === '/'} className={({ isActive }) => cn('relative flex h-full flex-col items-center justify-center gap-1 text-[11px] font-medium transition active:opacity-60', isActive ? 'text-brand-500' : 'text-slate-500 dark:text-slate-400')}>
               {({ isActive }) => (
                 <>
-                  {isActive && <motion.span layoutId="tab-active" className="absolute -top-[9px] h-[3px] w-8 rounded-full" style={{ background: 'var(--grad)' }} transition={{ type: 'spring', stiffness: 500, damping: 36 }} />}
-                  <motion.span animate={{ scale: isActive ? 1.12 : 1 }} transition={{ type: 'spring', stiffness: 500, damping: 25 }}><t.icon size={21} /></motion.span>
+                  {isActive && <span className="absolute top-0 h-[3px] w-8 rounded-b-full" style={{ background: 'var(--grad)' }} />}
+                  <t.icon size={22} strokeWidth={isActive ? 2.3 : 1.9} />
                   {t.label}
                 </>
               )}
             </NavLink>
           ) : (
-            <div key="add" className="flex justify-center">
-              <motion.button whileTap={{ scale: 0.9 }} onClick={() => setAddSheet(true)} className="-mt-6 grid h-14 w-14 place-items-center rounded-2xl text-white shadow-glow" style={{ background: 'var(--grad)' }} aria-label="Add">
+            <div key="add" className="flex h-full items-center justify-center">
+              <button onClick={() => setAddSheet(true)} className="grid h-12 w-12 place-items-center rounded-2xl text-white shadow-glow transition active:scale-90" style={{ background: 'var(--grad)' }} aria-label="Add">
                 <Plus size={26} />
-              </motion.button>
+              </button>
             </div>
           )))}
+          <button onClick={() => setMoreOpen(true)} className={cn('relative flex h-full flex-col items-center justify-center gap-1 text-[11px] font-medium transition active:opacity-60', inMore || moreOpen ? 'text-brand-500' : 'text-slate-500 dark:text-slate-400')} aria-label="More">
+            {inMore && <span className="absolute top-0 h-[3px] w-8 rounded-b-full" style={{ background: 'var(--grad)' }} />}
+            <LayoutGrid size={22} strokeWidth={inMore ? 2.3 : 1.9} />
+            More
+          </button>
         </div>
       </nav>
 
       {/* Phone add sheet */}
       <AnimatePresence>
         {addSheet && (
-          <motion.div className="fixed inset-0 z-50 lg:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setAddSheet(false)} />
-            <motion.div className="glass-strong pb-safe absolute inset-x-0 bottom-0 rounded-b-none rounded-t-3xl p-5" initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 420, damping: 38 }}
+          <Overlay className="z-50 lg:hidden">
+            <div className="absolute inset-0 bg-black/45" onClick={() => setAddSheet(false)} />
+            <motion.div className="glass-strong absolute inset-x-0 bottom-0 rounded-b-none rounded-t-3xl p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]" initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 420, damping: 38 }}
               drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: 0.6 }} onDragEnd={(_, i) => { if (i.offset.y > 80 || i.velocity.y > 500) setAddSheet(false); }}>
               <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-slate-300 dark:bg-white/20" />
               <div className="grid grid-cols-3 gap-3">
-                {addItems.map((it, i) => (
-                  <motion.button key={it.label} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.03 * i, type: 'spring', stiffness: 400, damping: 28 }}
-                    onClick={() => { setAddSheet(false); it.onClick(); }} className="flex flex-col items-center gap-2 rounded-2xl border border-white/70 bg-white/60 p-3 text-xs font-medium active:scale-95 dark:border-white/10 dark:bg-white/[0.04]">
+                {addItems.map((it) => (
+                  <button key={it.label}
+                    onClick={() => { setAddSheet(false); it.onClick(); }} className="flex min-h-[88px] flex-col items-center justify-center gap-2 rounded-2xl border border-white/70 bg-white/60 p-3 text-xs font-medium transition active:scale-95 dark:border-white/10 dark:bg-white/[0.04]">
                     <span className="grid h-11 w-11 place-items-center rounded-xl text-xl" style={{ background: `${it.color}1f` }}>{it.icon}</span>
                     {it.label}
-                  </motion.button>
+                  </button>
                 ))}
               </div>
-              <button onClick={() => { setAddSheet(false); setChatOpen(true); }} className="btn-outline mt-4 w-full"><MessageCircle size={16} />Or just type it to the assistant</button>
+              <NavLink to="/assistant" onClick={() => setAddSheet(false)} className="btn-outline mt-4 h-12 w-full"><MessageCircle size={16} />Or just type it to the assistant</NavLink>
             </motion.div>
-          </motion.div>
+          </Overlay>
+        )}
+      </AnimatePresence>
+
+      {/* Phone "More" sheet: every page, within thumb reach */}
+      <AnimatePresence>
+        {moreOpen && (
+          <Overlay className="z-50 lg:hidden">
+            <div className="absolute inset-0 bg-black/45" onClick={() => setMoreOpen(false)} />
+            <motion.div className="glass-strong absolute inset-x-0 bottom-0 flex max-h-[88dvh] flex-col rounded-b-none rounded-t-3xl" initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 420, damping: 40 }}
+             >
+              <SheetHandle />
+              <div className="flex items-center gap-3 px-5 pb-3 pt-2">
+                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full font-display font-bold text-white" style={{ background: user?.avatarColor || '#8b5cf6' }}>{user?.name?.[0]?.toUpperCase()}</div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold">{user?.name}</p>
+                  <p className="muted truncate text-xs">{user?.email}</p>
+                </div>
+                <button onClick={() => setMoreOpen(false)} className="btn-ghost h-10 w-10 p-0" aria-label="Close"><X size={20} /></button>
+              </div>
+              <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 pb-2">
+                {NAV_GROUPS.map((g) => (
+                  <div key={g.label}>
+                    <p className="mb-2 px-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">{g.label}</p>
+                    <div className="grid grid-cols-3 gap-2">
+                      {g.items.map((n) => (
+                        <NavLink key={n.to} to={n.to} end={n.to === '/'} onClick={() => setMoreOpen(false)}
+                          className={({ isActive }) => cn('flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-2xl border px-1 py-2.5 text-center text-[12px] font-medium leading-tight transition active:scale-95',
+                            isActive ? 'border-brand-400/60 bg-brand-500/10 text-brand-600 dark:text-brand-300' : 'border-white/70 bg-white/60 text-slate-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200')}>
+                          <n.icon size={20} />
+                          <span>{n.label}</span>
+                        </NavLink>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="grid grid-cols-2 gap-2 border-t border-slate-200/70 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-white/[0.06]">
+                <button onClick={toggle} className="btn-outline h-12">{isDark ? <Sun size={17} /> : <Moon size={17} />}{isDark ? 'Light mode' : 'Dark mode'}</button>
+                <button onClick={logout} className="btn-outline h-12 text-rose-500"><LogOut size={17} />Sign out</button>
+              </div>
+            </motion.div>
+          </Overlay>
         )}
       </AnimatePresence>
 
       {/* Floating assistant */}
       {!onAssistant && (
-        <div className={cn('no-print fixed bottom-24 right-4 z-40 lg:bottom-5 lg:right-5', !chatOpen && 'hidden lg:block')}>
+        <div className="no-print fixed bottom-5 right-5 z-40 hidden lg:block">
           <AnimatePresence>
             {chatOpen && (
-              <motion.div className="glass-strong absolute bottom-16 right-0 flex h-[min(620px,calc(100dvh-12rem))] lg:h-[min(620px,calc(100vh-7rem))] w-[min(400px,calc(100vw-2.5rem))] origin-bottom-right flex-col overflow-hidden"
+              <motion.div className="glass-strong absolute bottom-16 right-0 flex h-[min(620px,calc(100vh-7rem))] w-[min(400px,calc(100vw-2.5rem))] origin-bottom-right flex-col overflow-hidden"
                 initial={{ opacity: 0, scale: 0.85, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.9, y: 10 }} transition={{ type: 'spring', stiffness: 380, damping: 30 }}>
                 <ChatPanel compact onNavigate={() => setChatOpen(false)} />
               </motion.div>

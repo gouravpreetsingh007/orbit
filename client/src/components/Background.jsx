@@ -6,7 +6,7 @@ export default function Background() {
     x: Math.random() * 100, y: Math.random() * 100, s: Math.random() * 1.6 + 0.4, o: Math.random() * 0.6 + 0.2, d: Math.random() * 6,
   })), []);
   return (
-    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+    <div aria-hidden className="orbit-bg pointer-events-none fixed inset-0 -z-10 overflow-hidden">
       <div className="absolute -left-40 -top-40 h-[520px] w-[520px] animate-float rounded-full bg-violet-400/25 blur-[120px] dark:bg-violet-600/25" />
       <div className="absolute -right-32 top-1/4 h-[460px] w-[460px] animate-float-slow rounded-full bg-fuchsia-300/25 blur-[120px] dark:bg-fuchsia-600/15" />
       <div className="absolute -bottom-40 left-1/3 h-[480px] w-[480px] animate-float rounded-full bg-cyan-300/25 blur-[120px] dark:bg-cyan-500/10" />

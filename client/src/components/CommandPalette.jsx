@@ -5,7 +5,7 @@ import { ArrowRight, CornerDownLeft, Search, Sparkles } from 'lucide-react';
 import { api, qs } from '../lib/api';
 import { fmtDay, money } from '../lib/format';
 import { useUI } from '../hooks/useUI';
-import { useDebounced, CategoryIcon, cn } from './ui';
+import { useDebounced, CategoryIcon, cn, Overlay, useScrollLock } from './ui';
 import { NAV } from './nav';
 
 export default function CommandPalette({ open, onClose }) {
@@ -16,6 +16,7 @@ export default function CommandPalette({ open, onClose }) {
   const navigate = useNavigate();
   const { openExpense, openForm, setChatOpen } = useUI();
   const inputRef = useRef();
+  useScrollLock(open);
 
   useEffect(() => { if (open) { setQ(''); setActive(0); setTimeout(() => inputRef.current?.focus(), 50); } }, [open]);
   useEffect(() => {
@@ -48,14 +49,14 @@ export default function CommandPalette({ open, onClose }) {
   return (
     <AnimatePresence>
       {open && (
-        <motion.div className="fixed inset-0 z-[55] flex items-start justify-center px-4 pt-[12vh]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-          <div className="absolute inset-0 bg-slate-900/30 backdrop-blur-sm dark:bg-black/60" onClick={onClose} />
+        <Overlay className="z-[55] flex items-start justify-center px-3 pt-[max(env(safe-area-inset-top),1rem)] sm:px-4 sm:pt-[12vh]">
+          <div className="absolute inset-0 bg-slate-900/40 dark:bg-black/60 sm:backdrop-blur-sm" onClick={onClose} />
           <motion.div className="glass-strong relative w-full max-w-xl overflow-hidden" initial={{ y: -16, scale: 0.97 }} animate={{ y: 0, scale: 1 }} exit={{ y: -10, scale: 0.98, opacity: 0 }} transition={{ type: 'spring', stiffness: 420, damping: 32 }}>
             <div className="flex items-center gap-3 border-b border-slate-200/70 px-4 dark:border-white/[0.07]">
               <Search size={18} className="text-slate-400" />
               <input ref={inputRef} value={q} onChange={(e) => { setQ(e.target.value); setActive(0); }} onKeyDown={onKey}
                 placeholder="Search expenses, jump to a page, or type “paid 450 for lunch”" className="h-14 flex-1 bg-transparent text-[15px] outline-none placeholder:text-slate-400" />
-              <kbd className="rounded-md border border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-400 dark:border-white/10">ESC</kbd>
+              <kbd className="hidden rounded-md border border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-400 dark:border-white/10">ESC</kbd>
             </div>
             <div className="max-h-[50vh] overflow-y-auto p-2">
               {results.length > 0 && <p className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Expenses</p>}
@@ -83,7 +84,7 @@ export default function CommandPalette({ open, onClose }) {
               <span className="flex items-center gap-1"><CornerDownLeft size={11} /> select</span><span>↑↓ navigate</span><span className="ml-auto">Ctrl K</span>
             </div>
           </motion.div>
-        </motion.div>
+        </Overlay>
       )}
     </AnimatePresence>
   );

@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronLeft, ChevronRight, Download, ExternalLink, RotateCw, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { fileUrl } from '../lib/api';
 import { fmtDate, money, fileSize } from '../lib/format';
+import { Overlay, useScrollLock } from './ui';
 
 /** Full-screen preview for images and PDFs. state = { items: [{ expense, attachment }], index } */
 export default function InvoiceViewer({ state, onClose, onChange }) {
@@ -10,6 +11,7 @@ export default function InvoiceViewer({ state, onClose, onChange }) {
   const [rot, setRot] = useState(0);
   const item = state?.items[state.index];
 
+  useScrollLock(!!item);
   useEffect(() => { setZoom(1); setRot(0); }, [state?.index]);
   useEffect(() => {
     if (!state) return undefined;
@@ -27,7 +29,7 @@ export default function InvoiceViewer({ state, onClose, onChange }) {
   return (
     <AnimatePresence>
       {item && (
-        <motion.div className="fixed inset-0 z-[60] flex flex-col bg-black/90 backdrop-blur-md" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+        <Overlay className="z-[60] flex flex-col bg-black/95 pt-safe pb-safe">
           <div className="flex items-center justify-between gap-4 px-4 py-3 text-white sm:px-6">
             <div className="min-w-0">
               <p className="truncate font-display font-semibold">{item.expense.title} · {money(item.expense.amount)}</p>
@@ -58,7 +60,7 @@ export default function InvoiceViewer({ state, onClose, onChange }) {
             </AnimatePresence>
             {state.items.length > 1 && <NavBtn side="right" onClick={() => go(1)}><ChevronRight /></NavBtn>}
           </div>
-        </motion.div>
+        </Overlay>
       )}
     </AnimatePresence>
   );
