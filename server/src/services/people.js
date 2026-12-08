@@ -3,6 +3,31 @@ import { Split } from '../models/Split.js';
 import { round2 } from '../utils/schemas.js';
 
 const key = (name) => name.trim().toLowerCase();
+const isMe = (name) => key(name) === 'me';
+
+/**
+ * Turn split bills into one entry per person-to-person debt that involves you:
+ * a friend's share of a bill you paid ("lent"), or your share of a bill they paid ("borrowed").
+ * Shares between two other people are not your money and are left out.
+ */
+export function splitEntries(splits) {
+  const out = [];
+  for (const s of splits) {
+    for (const sh of s.shares) {
+      let person; let direction;
+      if (isMe(s.paidBy) && !isMe(sh.person)) { person = sh.person; direction = 'lent'; }
+      else if (!isMe(s.paidBy) && isMe(sh.person)) { person = s.paidBy; direction = 'borrowed'; }
+      else continue;
+      out.push({
+        _id: `${s._id}:${sh._id}`, kind: 'split', split: s._id, share: sh._id,
+        person, direction, amount: sh.amount, outstanding: sh.settled ? 0 : sh.amount,
+        settled: Boolean(sh.settled), settledAt: sh.settledAt || null,
+        title: s.title, total: s.total, date: s.date, paidBy: s.paidBy,
+      });
+    }
+  }
+  return out;
+}
 
 /**
  * Net balance with each person across loans and split bills.
@@ -24,14 +49,13 @@ export async function peopleBalances(userId) {
     if (l.direction === 'lent') { p.lentTotal += l.amount; p.owesYou += l.outstanding; } else { p.borrowedTotal += l.amount; p.youOwe += l.outstanding; }
     if (l.outstanding > 0) p.openLoans += 1;
   }
-  for (const s of splits) {
-    for (const sh of s.shares) {
-      if (sh.settled) continue;
-      if (s.paidBy === 'me' && key(sh.person) !== 'me') { const p = get(sh.person); p.owesYou += sh.amount; p.openSplits += 1; touch(p, s.date); }
-      if (s.paidBy !== 'me' && key(sh.person) === 'me') { const p = get(s.paidBy); p.youOwe += sh.amount; p.openSplits += 1; touch(p, s.date); }
-    }
+  for (const e of splitEntries(splits)) {
+    const p = get(e.person);
+    touch(p, e.settledAt || e.date);
+    if (e.direction === 'lent') { p.lentTotal += e.amount; p.owesYou += e.outstanding; } else { p.borrowedTotal += e.amount; p.youOwe += e.outstanding; }
+    if (e.outstanding > 0) p.openSplits += 1;
   }
-  const list = [...people.values()].map((p) => ({ ...p, owesYou: round2(p.owesYou), youOwe: round2(p.youOwe), net: round2(p.owesYou - p.youOwe) }))
+  const list = [...people.values()].map((p) => ({ ...p, lentTotal: round2(p.lentTotal), borrowedTotal: round2(p.borrowedTotal), owesYou: round2(p.owesYou), youOwe: round2(p.youOwe), net: round2(p.owesYou - p.youOwe) }))
     .sort((a, b) => Math.abs(b.net) - Math.abs(a.net) || (b.lastActivity || 0) - (a.lastActivity || 0));
   return {
     people: list,

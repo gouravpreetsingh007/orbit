@@ -20,6 +20,7 @@ const Income = lazy(() => import('./pages/Income'));
 const Recurring = lazy(() => import('./pages/Recurring'));
 const Lending = lazy(() => import('./pages/Lending'));
 const Splits = lazy(() => import('./pages/Splits'));
+const Friends = lazy(() => import('./pages/Friends'));
 const Goals = lazy(() => import('./pages/Goals'));
 const Import = lazy(() => import('./pages/Import'));
 
@@ -55,6 +56,7 @@ export default function App() {
           <Route path="recurring" element={<L><Recurring /></L>} />
           <Route path="lending" element={<L><Lending /></L>} />
           <Route path="splits" element={<L><Splits /></L>} />
+          <Route path="friends" element={<L><Friends /></L>} />
           <Route path="goals" element={<L><Goals /></L>} />
           <Route path="import" element={<L><Import /></L>} />
         </Route>

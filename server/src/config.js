@@ -15,6 +15,19 @@ export const config = {
   maxUploadBytes: (Number(process.env.MAX_UPLOAD_MB) || 10) * 1024 * 1024,
   clientOrigin: (process.env.CLIENT_ORIGIN || 'http://localhost:5173').split(',').map((s) => s.trim()),
   isProd: process.env.NODE_ENV === 'production',
+  // Payment reminder emails (free Brevo account). Leave empty to keep reminders in the app only.
+  brevoKey: process.env.BREVO_API_KEY || '',
+  mailFrom: process.env.MAIL_FROM || '',
+  smtp: {
+    host: process.env.SMTP_HOST || 'smtp.gmail.com',
+    port: Number(process.env.SMTP_PORT) || 465,
+    user: process.env.SMTP_USER || '',
+    pass: (process.env.SMTP_PASS || '').replace(/\s+/g, ''), // Gmail shows app passwords with spaces
+  },
+  // Public address of the app, used for links in emails. Render sets RENDER_EXTERNAL_URL itself.
+  appUrl: (process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || 'http://localhost:5173').replace(/\/$/, ''),
+  // Shared secret for the scheduled reminder run (GitHub Actions calls /api/cron/reminders with it).
+  cronSecret: process.env.CRON_SECRET || '',
   root,
 };
 

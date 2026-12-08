@@ -21,6 +21,7 @@
     "mongoose": "^8.8.1",
     "morgan": "^1.10.0",
     "multer": "^1.4.5-lts.1",
+    "nodemailer": "^6.10.1",
     "pdfjs-dist": "^4.10.38",
     "zod": "^3.25.76"
   },

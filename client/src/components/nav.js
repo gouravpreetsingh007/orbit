@@ -1,6 +1,6 @@
 import {
   LayoutDashboard, ReceiptText, Table2, PiggyBank, Shapes, Images, Sparkles, Settings,
-  Wallet, Repeat, HandCoins, Users, Target, FileUp,
+  Wallet, Repeat, HandCoins, Users, Target, FileUp, UserPlus,
 } from 'lucide-react';
 
 export const NAV_GROUPS = [
@@ -17,6 +17,7 @@ export const NAV_GROUPS = [
   { label: 'People', items: [
     { to: '/lending', label: 'Lent & borrowed', icon: HandCoins },
     { to: '/splits', label: 'Split bills', icon: Users },
+    { to: '/friends', label: 'Friends', icon: UserPlus },
   ] },
   { label: 'Plan', items: [
     { to: '/budgets', label: 'Budgets', icon: PiggyBank },

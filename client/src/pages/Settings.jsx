@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Loader2, Monitor, Moon, Sun } from 'lucide-react';
+import { BellRing, Loader2, Monitor, Moon, Send, Sun } from 'lucide-react';
 import { toast } from 'sonner';
-import { Card, PageHeader, cn } from '../components/ui';
+import { Card, PageHeader, Segmented, cn } from '../components/ui';
 import { useAuth } from '../hooks/useAuth';
 import { useTheme } from '../hooks/useTheme';
-import { notifyChanged } from '../hooks/useData';
+import { notifyChanged, useData } from '../hooks/useData';
 import { api } from '../lib/api';
 import { CURRENCIES } from '../lib/format';
 import PhoneSetup from '../components/PhoneSetup';
@@ -38,6 +38,7 @@ export default function Settings() {
       <PageHeader title="Settings" subtitle="Make Orbit yours" />
       <div className="grid max-w-4xl gap-5 lg:grid-cols-2">
         <PhoneSetup />
+        <ReminderSettings email={user.email} />
         <Card>
           <h3 className="font-display font-semibold">Profile</h3>
           <form onSubmit={saveProfile} className="mt-4 space-y-4">
@@ -88,5 +89,42 @@ export default function Settings() {
         </div>
       </div>
     </>
+  );
+}
+
+function ReminderSettings({ email }) {
+  const { data, setData } = useData('/reminders');
+  const [busy, setBusy] = useState(false);
+  if (!data) return null;
+  const s = data.settings || {};
+  const save = async (patch) => {
+    setData({ ...data, settings: { ...s, ...patch } });
+    try { await api('/reminders/settings', { method: 'PATCH', body: patch }); } catch (err) { toast.error(err.message); }
+  };
+  const test = async () => {
+    setBusy(true);
+    try { const r = await api('/reminders/test', { method: 'POST' }); toast.success(`Sent to ${r.to}`, { description: 'Check your inbox (and spam, the first time).' }); } catch (err) { toast.error(err.message); } finally { setBusy(false); }
+  };
+  const Toggle = ({ on, onChange, label, hint }) => (
+    <label className="flex cursor-pointer items-start gap-3 text-sm">
+      <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 h-4 w-4 accent-violet-500" />
+      <span><span className="font-medium">{label}</span>{hint && <span className="muted block text-xs">{hint}</span>}</span>
+    </label>
+  );
+  return (
+    <Card>
+      <h3 className="flex items-center gap-2 font-display font-semibold"><BellRing size={17} className="text-brand-500" />Payment reminders</h3>
+      <p className="muted mt-1 text-sm">A summary of who owes whom, and loans coming due, sent to {email}.</p>
+      {!data.email && <p className="mt-3 rounded-xl bg-amber-500/10 px-3 py-2 text-xs text-amber-600 dark:text-amber-400">Email isn't set up on this Orbit yet, so reminders show in the app only.</p>}
+      <div className="mt-4 space-y-3">
+        <Toggle on={s.email !== false} onChange={(v) => save({ email: v })} label="Email me reminders" />
+        <div className={cn('transition', s.email === false && 'pointer-events-none opacity-40')}>
+          <Segmented size="sm" value={s.frequency || 'weekly'} onChange={(v) => save({ frequency: v })} layoutId="rem-freq" options={[{ id: 'daily', label: 'Daily' }, { id: 'weekly', label: 'Weekly' }, { id: 'off', label: 'Off' }]} />
+          <p className="muted mt-1.5 text-xs">{s.frequency === 'off' ? 'No reminder emails.' : 'Loans due within a day always get an email, whatever you pick.'}</p>
+        </div>
+        <Toggle on={s.fromFriends !== false} onChange={(v) => save({ fromFriends: v })} label="Let friends email me a nudge" hint="At most once a day per friend. You'll still see nudges in the app." />
+        {data.email && <button onClick={test} disabled={busy} className="btn-outline">{busy ? <Loader2 size={16} className="animate-spin" /> : <Send size={15} />}Send me one now</button>}
+      </div>
+    </Card>
   );
 }

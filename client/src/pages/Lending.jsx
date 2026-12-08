@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowDownLeft, ArrowUpRight, Check, ChevronDown, HandCoins, Pencil, Scale, TimerReset, Undo2 } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, BellRing, Check, ChevronDown, HandCoins, Pencil, Receipt, Scale, TimerReset, Undo2, UserCheck } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useData, notifyChanged } from '../hooks/useData';
 import { useUI } from '../hooks/useUI';
@@ -14,12 +15,26 @@ export default function Lending() {
   const { data, loading } = useData('/loans');
   const { openForm } = useUI();
   const [tab, setTab] = useState('open');
-  const [person, setPerson] = useState(null);
+  const [params] = useSearchParams();
+  const [person, setPerson] = useState(() => params.get('person'));
   const [confirm, setConfirm] = useState(null);
 
-  const items = useMemo(() => (data?.items || [])
+  const { data: rem } = useData('/reminders');
+
+  // Loans and split-bill shares together, so everything with a person shows under their name.
+  const items = useMemo(() => [...(data?.items || []), ...(data?.splitItems || [])]
     .filter((l) => (tab === 'open' ? l.outstanding > 0 : tab === 'settled' ? l.outstanding <= 0 : true))
-    .filter((l) => !person || l.person.toLowerCase() === person.toLowerCase()), [data, tab, person]);
+    .filter((l) => !person || l.person.toLowerCase() === person.toLowerCase())
+    .sort((a, b) => (b.outstanding > 0) - (a.outstanding > 0) || new Date(b.date) - new Date(a.date)), [data, tab, person]);
+  const total = (data?.items?.length || 0) + (data?.splitItems?.length || 0);
+
+  const toggleShare = async (e, el) => {
+    try {
+      await api(`/splits/${e.split}/shares/${e.share}/settle`, { method: 'POST', body: { settled: !e.settled } });
+      if (!e.settled) { celebrateFrom(el); toast.success(e.direction === 'lent' ? `${e.person} paid you for ${e.title}` : `You paid ${e.person} for ${e.title}`); }
+      notifyChanged();
+    } catch (err) { toast.error(err.message); }
+  };
 
   const settlePerson = async (p, el) => {
     if (confirm !== p.name) { setConfirm(p.name); setTimeout(() => setConfirm((c) => (c === p.name ? null : c)), 3000); return; }
@@ -54,6 +69,8 @@ export default function Lending() {
             <StatTile icon={TimerReset} label="Overdue" value={data.overdue} format={(v) => Math.round(v).toString()} accent="#f59e0b" foot="past their due date" />
           </div>
 
+          <Reminders rem={rem} />
+
           {data.people.length > 0 && (
             <div>
               <h3 className="mb-3 font-display font-semibold">People</h3>
@@ -66,8 +83,8 @@ export default function Lending() {
                       <div className="flex items-center gap-3">
                         <Avatar name={p.name} />
                         <div className="min-w-0">
-                          <p className="truncate font-semibold">{p.name}</p>
-                          <p className="muted text-xs">{p.openLoans + p.openSplits} open</p>
+                          <p className="flex items-center gap-1 truncate font-semibold">{p.name}{p.friend && <UserCheck size={13} className="shrink-0 text-brand-500" aria-label="Friend on Orbit" />}</p>
+                          <p className="muted text-xs">{[p.openLoans && `${p.openLoans} loan${p.openLoans > 1 ? 's' : ''}`, p.openSplits && `${p.openSplits} split${p.openSplits > 1 ? 's' : ''}`].filter(Boolean).join(' · ') || 'nothing open'}</p>
                         </div>
                       </div>
                       <p className={cn('num mt-3 font-display text-xl font-bold', p.net > 0 ? 'text-emerald-500' : p.net < 0 ? 'text-rose-500' : 'muted')}>{p.net === 0 ? 'Settled' : money(Math.abs(p.net))}</p>
@@ -95,18 +112,67 @@ export default function Lending() {
             {items.length ? (
               <motion.ul layout className="divide-y divide-slate-200/60 dark:divide-white/[0.05]">
                 <AnimatePresence initial={false}>
-                  {items.map((l) => <LoanRow key={l._id} loan={l} onRepay={() => openForm('repay', l)} onEdit={() => openForm('loan', l)} onSettle={settle} onUndo={undoPayment} />)}
+                  {items.map((l) => (l.kind === 'split'
+                    ? <SplitRow key={l._id} entry={l} onToggle={toggleShare} />
+                    : <LoanRow key={l._id} loan={l} onRepay={() => openForm('repay', l)} onEdit={() => openForm('loan', l)} onSettle={settle} onUndo={undoPayment} />))}
                 </AnimatePresence>
               </motion.ul>
             ) : (
               <Empty icon={tab === 'open' ? '🤝' : '📭'} title={tab === 'open' ? 'Nothing open' : 'Nothing here yet'}
-                body={data.items.length ? 'Everything in this view is settled.' : 'Log money you lend or borrow, or just tell the assistant "lent 500 to Rahul".'}
-                action={!data.items.length && <button onClick={() => openForm('loan', { direction: 'lent' })} className="btn-primary"><HandCoins size={16} />Log a loan</button>} />
+                body={total ? 'Everything in this view is settled.' : 'Log money you lend or borrow, or just tell the assistant "lent 500 to Rahul".'}
+                action={!total && <button onClick={() => openForm('loan', { direction: 'lent' })} className="btn-primary"><HandCoins size={16} />Log a loan</button>} />
             )}
           </Card>
         </motion.div>
       )}
     </>
+  );
+}
+
+function Reminders({ rem }) {
+  if (!rem || (!rem.due.length && !rem.nudges.length && !rem.friendsSay.length)) return null;
+  const rows = [
+    ...rem.nudges.map((n) => ({ key: `n${n.friendshipId}`, tone: 'text-brand-500', text: `${n.name} sent you a reminder ${relDay(n.at)}`, to: '/friends' })),
+    ...rem.due.map((d) => ({ key: d._id, tone: d.overdue ? 'text-rose-500' : 'text-amber-500', text: `${d.direction === 'lent' ? `${d.person} owes you` : `You owe ${d.person}`} ${money(d.outstanding)} · ${d.overdue ? 'overdue' : `due ${relDay(d.dueDate)}`}` })),
+    ...rem.friendsSay.map((f) => ({ key: `f${f.friendshipId}`, tone: 'text-rose-500', text: `${f.name}'s records say you owe them ${money(f.youOwe)}`, to: '/friends' })),
+  ];
+  return (
+    <Card className="liquid-border flex items-start gap-3 py-4">
+      <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-amber-500/15 text-amber-500"><BellRing size={17} /></div>
+      <ul className="min-w-0 flex-1 space-y-1 text-sm">
+        {rows.slice(0, 5).map((r) => <li key={r.key} className="truncate">{r.to ? <Link to={r.to} className={cn('hover:underline', r.tone)}>{r.text}</Link> : <span className={r.tone}>{r.text}</span>}</li>)}
+      </ul>
+    </Card>
+  );
+}
+
+function SplitRow({ entry, onToggle }) {
+  const lent = entry.direction === 'lent';
+  const done = entry.settled;
+  return (
+    <motion.li layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: -20 }} transition={{ type: 'spring', stiffness: 380, damping: 32 }} className="px-5 py-4">
+      <div className="flex items-center gap-3">
+        <Avatar name={entry.person} size={42} />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <p className="truncate font-medium">{lent ? `${entry.person}'s share` : `Your share to ${entry.person}`}</p>
+            <span className="chip border-brand-500/30 bg-brand-500/10 px-2 py-0.5 text-[10px] text-brand-600 dark:text-brand-300"><Receipt size={10} />Split</span>
+            {done && <span className="chip border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] text-emerald-500">Settled</span>}
+          </div>
+          <p className="muted truncate text-xs">{entry.title} · {money(entry.total)} bill · {fmtDate(entry.date)}</p>
+        </div>
+        <div className="text-right">
+          <p className={cn('num font-mono font-semibold', done ? 'muted line-through' : lent ? 'text-emerald-500' : 'text-rose-500')}>{money(entry.amount)}</p>
+          <p className="muted text-[11px]">{done ? 'paid' : lent ? 'to get back' : 'to pay'}</p>
+        </div>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2 pl-[54px]">
+        <button onClick={(e) => onToggle(entry, e.currentTarget)} className={cn('btn-ghost px-3 py-1.5 text-xs', !done && 'text-emerald-600 dark:text-emerald-400')}>
+          {done ? <><Undo2 size={13} />Mark unpaid</> : <><Check size={14} />{lent ? 'Got paid' : 'I paid'}</>}
+        </button>
+        <Link to="/splits" className="btn-ghost px-3 py-1.5 text-xs"><Pencil size={13} />Open split</Link>
+      </div>
+    </motion.li>
   );
 }
 

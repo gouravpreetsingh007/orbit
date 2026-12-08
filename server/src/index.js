@@ -21,6 +21,9 @@ import loanRoutes from './routes/loans.js';
 import goalRoutes from './routes/goals.js';
 import splitRoutes from './routes/splits.js';
 import importRoutes from './routes/import.js';
+import friendRoutes from './routes/friends.js';
+import reminderRoutes from './routes/reminders.js';
+import { runReminders } from './services/reminders.js';
 import { runDue } from './services/recurring.js';
 import { aiEnabled } from './services/ai.js';
 
@@ -88,6 +91,16 @@ app.use('/api/loans', requireAuth, loanRoutes);
 app.use('/api/goals', requireAuth, goalRoutes);
 app.use('/api/splits', requireAuth, splitRoutes);
 app.use('/api/import', requireAuth, importRoutes);
+app.use('/api/friends', requireAuth, friendRoutes);
+app.use('/api/reminders', requireAuth, reminderRoutes);
+// Scheduled reminder run. Render's free plan sleeps when idle, so a GitHub Actions cron calls this daily
+// (see .github/workflows/reminders.yml); the call also wakes the server up.
+app.post('/api/cron/reminders', async (req, res, next) => {
+  try {
+    if (!config.cronSecret || req.get('x-cron-key') !== config.cronSecret) return res.status(401).json({ error: 'Not allowed' });
+    res.json(await runReminders());
+  } catch (e) { next(e); }
+});
 
 // In production, serve the built React app from the same server.
 const clientDist = path.resolve(config.root, '../client/dist');
@@ -116,8 +129,10 @@ async function start() {
   }
   // Log recurring bills/income that came due while the app was off, then check hourly.
   const tick = () => runDue().then((n) => n && console.log(`↻ Logged ${n} recurring entr${n === 1 ? 'y' : 'ies'}`)).catch((e) => console.warn('[recurring]', e.message));
+  // While the server is awake, also send any reminder emails that are due (at most one per person a day).
+  const remind = () => runReminders().then((r) => r.sent && console.log(`✉ Sent ${r.sent} reminder email${r.sent === 1 ? '' : 's'}`)).catch((e) => console.warn('[reminders]', e.message));
   tick();
-  setInterval(tick, 60 * 60 * 1000).unref();
+  setInterval(() => { tick(); remind(); }, 60 * 60 * 1000).unref();
   app.listen(config.port, '0.0.0.0', () => {
     console.log(`🚀 Orbit API on http://localhost:${config.port}  (assistant: ${aiEnabled() ? 'Claude' : 'built-in, free'})`);
   });
